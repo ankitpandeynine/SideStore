@@ -82,6 +82,14 @@ public final class AuthManager: @unchecked Sendable {
         Keychain.shared.clearSignInInfo(keepAnisetteData: keepAnisetteData)
         debugLog("[AuthManager] Cleared sign-in info from keychain.")
 
+        if !keepAnisetteData {
+            do {
+                try await OnDeviceAnisetteManager.shared.reset()
+            } catch {
+                debugLog("[AuthManager] Failed to reset on-device macOS CoreADI state: \(error.localizedDescription)")
+            }
+        }
+
         if !keepAnisetteHeaders {
             debugLog("[AuthManager] Resetting Anisette header customizations to defaults.")
             AnisetteConfigManager.shared.resetToDefaults()

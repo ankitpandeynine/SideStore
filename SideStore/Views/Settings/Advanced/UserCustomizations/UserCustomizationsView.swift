@@ -1035,7 +1035,7 @@ struct UserCustomizationsView: View {
         guard let top = UIApplication.shared.topViewController() else { return }
         let alertController = UIAlertController(
             title: NSLocalizedString("Reset adi.pb", comment: ""),
-            message: NSLocalizedString("This will sign you out of Apple ID in SideStore and clear the provisioned adi.pb data from your Keychain. Your active signing certificate will be preserved.", comment: ""),
+            message: NSLocalizedString("This will sign you out of Apple ID in SideStore and clear the provisioned adi.pb data from your Keychain, plus the on-device macOS CoreADI identity and store. Your active signing certificate will be preserved.", comment: ""),
             preferredStyle: .alert
         )
         let contentVC = ResetAdiAlertViewController()
@@ -1050,9 +1050,9 @@ struct UserCustomizationsView: View {
                 if let topVC = UIApplication.shared.topViewController() {
                     let detail = keepHeaders
                         ? NSLocalizedString("Signed out of Apple ID. You can now sign back in with fresh provisioning.", comment: "")
-                        : NSLocalizedString("Signed out of Apple ID. Reset adi.pb and header configs to defaults.", comment: "")
+                        : NSLocalizedString("Signed out of Apple ID. Reset adi.pb, on-device CoreADI state, and header configs to defaults.", comment: "")
                     ToastView(
-                        text: NSLocalizedString("Cleared adi.pb!", comment: ""),
+                        text: NSLocalizedString("Cleared adi.pb and CoreADI state!", comment: ""),
                         detailText: detail
                     ).show(in: topVC)
                 }

@@ -13,9 +13,13 @@ enum AnisetteProvider {
     static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
         if UserDefaults.standard.useOnDeviceAnisette {
             debugLog("[AnisetteProvider] Fetching anisette via On-Device Anisette (ODA)...")
+            DeveloperPortal.shared.resyncHandler = { sim in
+                try await OnDeviceAnisetteManager.shared.answerResync(simBase64: sim)
+            }
             return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
         } else {
             debugLog("[AnisetteProvider] Fetching anisette via remote server...")
+            DeveloperPortal.shared.resyncHandler = nil
             return try await fetchRemote(handler: handler)
         }
     }

@@ -6,6 +6,10 @@
     branch = develop
 [submodule "Dependencies/SideSign"]
 	path = Dependencies/SideSign
-	url = https://github.com/LiveContainer/SideSign
+	url = https://github.com/ankitpandeynine/SideSign.git
 	branch = main
 
+[submodule "Dependencies/AnisetteKit"]
+	path = Dependencies/AnisetteKit
+	url = https://github.com/ankitpandeynine/AnisetteKit.git
+	branch = main

@@ -153,9 +153,11 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
         return (account, session)
     }
 
-    /// Apple refuses many anisette identities before it looks at the account, so one refusal is not the end.
-    /// Tries other identities, clients and servers. Needs proper testing on a device.
     private func signInWithFailover(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
+        if UserDefaults.standard.useOnDeviceAnisette {
+            return try await self.signInOnDevice(appleID: appleID, password: password)
+        }
+
         let config = AnisetteConfigManager.shared
         let servers = await AnisetteProvider.signInServers()
         let customClient = await config.customClient()
@@ -166,35 +168,51 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
             saved = (server, client)
         }
 
-        do {
-            return try await SignInFailover.run(
-                servers: servers,
-                saved: saved,
-                clients: { advertised in
-                    customClient.map { [$0] } ?? SignInFailover.defaultClients(advertised)
-                }
-            ) { attempt in
-                try await self.checkSignInCancelled()
-                await self.signInHandler.showSignInAttempt(attempt.number)
-
-                let (anisetteData, identity) = try await AnisetteProvider.fetchForSignIn(attempt)
-                let result = try await self.authenticate(appleID: appleID, password: password, anisetteData: anisetteData)
-                AnisetteProvider.save(identity, from: attempt)
-                return result
+        return try await SignInFailover.run(
+            servers: servers,
+            saved: saved,
+            clients: { advertised in
+                customClient.map { [$0] } ?? SignInFailover.defaultClients(advertised)
             }
-        } catch {
-            guard UserDefaults.standard.useOnDeviceAnisette, SignInFailure.classify(error) != .stop else { throw error }
+        ) { attempt in
             try await self.checkSignInCancelled()
+            await self.signInHandler.showSignInAttempt(attempt.number)
 
-            self.debugLog("[SignInOperation] No server signed in. Trying On-Device Anisette once...")
+            let (anisetteData, identity) = try await AnisetteProvider.fetchForSignIn(attempt)
+            let result = try await self.authenticate(appleID: appleID, password: password, anisetteData: anisetteData)
+            AnisetteProvider.save(identity, from: attempt)
+            return result
+        }
+    }
+
+    /// Default path: authenticate purely on device with macOS CoreADI, no remote anisette server required.
+    private func signInOnDevice(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
+        let maxAttempts = 5
+        var lastError: Error?
+
+        for attempt in 1...maxAttempts {
+            try await self.checkSignInCancelled()
+            await self.signInHandler.showSignInAttempt(attempt)
+            self.debugLog("[SignInOperation] On-Device Anisette attempt \(attempt)/\(maxAttempts)...")
+
             do {
                 let anisetteData = try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
                 return try await self.authenticate(appleID: appleID, password: password, anisetteData: anisetteData)
-            } catch let onDeviceError {
-                self.debugLog("[SignInOperation] On-Device Anisette failed: \(onDeviceError)")
-                throw SignInFailure.classify(onDeviceError) == .stop ? onDeviceError : error
+            } catch {
+                lastError = error
+                let failure = SignInFailure.classify(error)
+                self.debugLog("[SignInOperation] On-Device Anisette attempt \(attempt) failed (\(failure)): \(error)")
+
+                guard failure == .identityMismatch || failure == .identityRefused,
+                      attempt < maxAttempts else {
+                    throw error
+                }
+                // Rotate to a fresh on-device identity before retrying Apple's environment check.
+                try? await OnDeviceAnisetteManager.shared.reset()
             }
         }
+
+        throw lastError ?? AnisetteError.allServersFailed
     }
 
     private func checkSignInCancelled() async throws {

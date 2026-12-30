@@ -362,7 +362,9 @@ class SignInFlowHandler: AnyObject, SignInHandler, AnisetteServerHandler {
     {
         let alert = UIAlertController(
             title: NSLocalizedString("Verification Method", comment: ""),
-            message: NSLocalizedString("How would you like to receive your verification code?", comment: ""),
+            message: phoneNumbers.isEmpty
+                ? NSLocalizedString("Apple did not return the trusted phone list yet. Selecting SMS or Phone Call will ask Apple for the current trusted number.", comment: "")
+                : NSLocalizedString("How would you like to receive your verification code?", comment: ""),
             preferredStyle: .alert
         )
 

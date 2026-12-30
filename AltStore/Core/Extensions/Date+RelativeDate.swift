@@ -24,6 +24,12 @@ public extension Date
         return dateFormatter
     }()
     
+    /// Avoids Foundation's weak-linked `Date.<=` overlay symbol on iOS 27.2+ betas that may jump to 0x0.
+    func isBeforeOrEqualTo(_ date: Date) -> Bool
+    {
+        return self.timeIntervalSinceReferenceDate <= date.timeIntervalSinceReferenceDate
+    }
+
     func numberOfCalendarDays(since date: Date) -> Int
     {
         let today = Calendar.current.startOfDay(for: self)
